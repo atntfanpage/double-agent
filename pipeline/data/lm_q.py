@@ -1,0 +1,4 @@
+import sys,json;sys.path.insert(0,'/tmp/img');from sq import sq
+ids="Q23413 Q2977 Q16560 Q11303 Q12280 Q39715 Q32815 Q842402 Q5393308 Q12518 Q483110 Q33506 Q4989906 Q44539 Q16970 Q1081138 Q57821 Q57831 Q170980 Q12570 Q83620 Q24398318 Q9259 Q8502 Q23442 Q35509 Q35666 Q7725634 Q8261 Q5398426 Q476028 Q24925 Q132311 Q208505 Q193606 Q170238 Q581714 Q1366112 Q7590 Q1501".split()
+b=sq("SELECT ?x ?l WHERE{VALUES ?x{"+" ".join("wd:"+i for i in ids)+"} ?x rdfs:label ?l FILTER(lang(?l)='en')}")
+for r in b: print(r['x']['value'].split('/')[-1],r['l']['value'])
