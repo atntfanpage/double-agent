@@ -109,7 +109,7 @@ pre{background:var(--tint);padding:10px 12px;font:14px/1.5 "Public Sans",Arial,s
 .chip.not .pic{opacity:.55}
 .pic{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;font-size:21px;line-height:1;flex:none;background:var(--tint)}
 .pic img{width:100%;height:100%;object-fit:contain;display:block}
-.pic.ink{background:none}.pic.ink svg{width:26px;height:26px}
+.pic.ink{background:var(--tint)}.pic.ink svg{width:70%;height:70%;opacity:.8}
 .pic.el{flex-direction:column;background:var(--mark);font:700 13px/1 "Public Sans",Arial,sans-serif;border:1.5px solid var(--ink)}
 .pic.el small{font-size:7px;font-weight:400;margin-bottom:1px}
 .slots div.got .pic{width:34px;height:34px;font-size:24px;margin-bottom:4px}
@@ -4281,7 +4281,8 @@ function photoOf(topic,name){
 function picOf(topic,name){
   const ph=photoOf(topic,name);if(ph)return ph;
   if(topic==='elements'){const i=ENAMES.indexOf(name);if(i>=0)return `<span class="pic el"><small>${i+1}</small>${SYM[i]}</span>`}
-  const e=emojiOf(topic,name);return e?P(e):`<span class="pic ink">${DRAW[topic]}</span>`;
+  // no emoji: an answer without a real photo gets the topic's own line drawing
+  return `<span class="pic ink">${DRAW[topic]}</span>`;
 }
 
 const N=dayNum(),NC=3,PICKS=3,MIST=3;
