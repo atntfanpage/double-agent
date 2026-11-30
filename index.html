@@ -155,6 +155,17 @@ form #chkB{flex-basis:100%;min-height:44px;font-size:15px;font-weight:400}
 .rule .banner.tiles .tile .pic{position:absolute;inset:0;width:100%;height:100%;border:0}
 .rule .banner.tiles .tile em{position:absolute;left:2px;bottom:2px;font:400 10px/1.2 "Public Sans",Arial,sans-serif;background:var(--paper);padding:1px 3px;max-width:94%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+.pickT{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px}
+.pickT:empty{display:none}
+.pickT .seg{display:flex;border:2px solid var(--ink)}
+.pickT button{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 12px 4px 6px;border:0;background:var(--paper);font:700 15px "Public Sans",sans-serif;color:var(--ink);cursor:pointer}
+.pickT button+button{border-left:2px solid var(--ink)}
+.pickT button.on{background:var(--mark)}
+.pickT button svg{width:28px;height:28px}
+.pickT .soft{flex:1;min-width:0}
+.tops .or{align-self:center;font-size:13px;color:var(--soft);border:0}
+.tops.pair{align-items:center;gap:8px;margin:0 0 8px}.tops.pair .lv{flex:0 0 58px;border:0;padding:0;text-align:left;font-size:13px;font-weight:400;color:var(--soft)}
+.tops.pair>div[style]{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;text-align:left;font-size:14px}.tops.pair svg{width:30px;height:30px;margin:0}
 /* ---------- motion ---------- */
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 @keyframes stamp{0%{opacity:0;transform:scale(1.5) rotate(-6deg)}55%{opacity:1;transform:scale(.94) rotate(1deg)}100%{transform:none}}
@@ -182,7 +193,7 @@ form #chkB{flex-basis:100%;min-height:44px;font-size:15px;font-weight:400}
 .wipe{position:relative;display:inline-block}
 .wipe::after{content:"";position:absolute;inset:-1px -3px;background:var(--ink);transform-origin:right;animation:wipe .55s .35s cubic-bezier(.7,0,.3,1) forwards}
 #splash h1 .bar{animation:redactIn .7s .25s cubic-bezier(.7,0,.3,1) both}
-#splash .tops>div{animation:rise .4s both;animation-delay:calc(.5s + var(--i,0)*90ms)}
+#splash .tops>div[style]{animation:rise .4s both;animation-delay:calc(.5s + var(--i,0)*90ms)}
 .dots i{transition:background .3s}.dots i.now{animation:pulse 1.6s ease-in-out infinite}
 #after.enter>*{animation:rise .4s both;animation-delay:calc(var(--i,0)*70ms)}
 #after.enter #aList li{animation:rise .35s both;animation-delay:calc(.3s + var(--i,0)*90ms)}
@@ -208,6 +219,7 @@ form #chkB{flex-basis:100%;min-height:44px;font-size:15px;font-weight:400}
   <div class="qhead"><span class="qt"><span class="qpic" id="qpic"></span><span id="qn"></span></span><span id="score"></span></div>
   <div class="dots" id="dots"></div>
   <section id="play">
+    <div class="pickT" id="pickT"></div>
     <div class="rules"><div class="rule" id="ruleA"></div><div class="plus" aria-hidden="true">+</div><div class="rule" id="ruleB"></div></div>
     <div class="known" id="known"></div>
     <p class="ask" id="ask"></p>
@@ -4259,7 +4271,8 @@ function picOf(topic,name){
 const N=dayNum(),NC=3,PICKS=3,MIST=3;
 const TIER=['','Common','Fairly common','Uncommon','Rare','Very rare'],PTS=[0,10,25,50,75,100];
 const an=w=>/^[aeiou]/i.test(w)?'an':'a';
-const POOL=shuf(ORDER,rng(N*2741+5)),TOPICS=POOL.slice(0,3);
+// Each puzzle offers two topics, the same pair for everyone that day, so nobody is stuck with a topic they dislike.
+const POOL=shuf(ORDER,rng(N*2741+5)),TOPICS=POOL.slice(0,3),ALT=POOL.slice(3,6),PAIRS=TOPICS.map((t,i)=>[t,ALT[i]]);
 
 // case i: easier cases hide the property; later ones hide the kind of thing, use rarer known answers and fewer answers
 // k = answers shown at the start, x = near misses shown (fit the printed rule, not the hidden one). Early puzzles give more to work from.
@@ -4296,16 +4309,21 @@ function makeCase(topic,i,seed,avoid){
   }
   return null;
 }
-function dailyCases(){const used=new Set();return Array.from({length:NC},(_,i)=>{const c=makeCase(TOPICS[i],i,N*131+i*977,used);used.add(c.row+'+'+c.col);return c})}
+function pairCases(){const used=new Set();return PAIRS.map((pr,i)=>pr.map((t,k)=>{const c=makeCase(t,i,N*131+i*977+k*7919,used);used.add(c.row+'+'+c.col);return c}))}
+const BOTH=pairCases();
 
 let RUN=store.get('d3-'+N,null);
 const fresh=()=>({c:0,found:{},tries:{},miss:{},rev:{},ended:{},done:false});
 if(!RUN||!RUN.attempt)RUN={...fresh(),attempt:1,history:[],swaps:[]};
 if(!RUN.swaps)RUN.swaps=RUN.swap?[RUN.swap]:[];delete RUN.swap;
 const SWAPS=1; // swaps per day; rerolling before you take one is free
+RUN.pick=RUN.pick||{};
 const applySwaps=()=>RUN.swaps.forEach(w=>CS[w.i]=w.q);
+// a puzzle's topic can be changed until the player has done anything on it
+const started=i=>!!((RUN.found[i]||[]).length||RUN.miss[i]||((RUN.checks||{})[i]||[]).length||RUN.rev[i]||(RUN.hint||{})[i]||RUN.ended[i]);
+const swapped=i=>RUN.swaps.some(w=>w.i===i);
 const save=()=>store.set('d3-'+N,RUN);
-let CS=dailyCases();applySwaps();
+let CS=BOTH.map((b,i)=>b[RUN.pick[i]||0]);applySwaps();
 const th=(topic,id)=>TYPES[topic].themes.find(t=>t.id===id);
 const cur=()=>CS[RUN.c];
 const R_=q=>th(q.topic,q.row),C_=q=>th(q.topic,q.col);
@@ -4360,6 +4378,9 @@ function countUp(el,to){if(matchMedia('(prefers-reduced-motion: reduce)').matche
 function showCase(){
   const q=cur(),T=TYPES[q.topic],i=RUN.c;
   $('#play').hidden=false;$('#after').hidden=true;
+  const canPick=!started(i)&&!swapped(i);
+  $('#pickT').innerHTML=canPick?`<span class="soft">Pick a topic:</span><div class="seg">${PAIRS[i].map((t,k)=>`<button type="button" data-k="${k}" class="${(RUN.pick[i]||0)===k?'on':''}" aria-pressed="${(RUN.pick[i]||0)===k}">${DRAW[t]}${TYPES[t].name}</button>`).join('')}</div>`:'';
+  $('#pickT').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;if((RUN.pick[i]||0)===k)return;RUN.pick[i]=k;CS[i]=BOTH[i][k];save();FX.last=-1;$('#msg').textContent='';showCase()});
   const fresh=FX.last!==i;FX.last=i;const pl=$('#play');pl.classList.remove('enter');if(fresh){void pl.offsetWidth;pl.classList.add('enter')}let ci=3;
   $('#ruleA').innerHTML=ruleCard(q,'r');$('#ruleB').innerHTML=ruleCard(q,'c');
   $('#ruleA').classList.toggle('hid',q.hide==='r'&&!RUN.rev[i]);$('#ruleB').classList.toggle('hid',q.hide==='c'&&!RUN.rev[i]);
@@ -4444,7 +4465,7 @@ const dlg=$('#dlg');dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close
 function open(h){$('#dlgBody').innerHTML=`<button class="x" aria-label="Close" onclick="dlg.close()">×</button>`+h;if(!dlg.open)dlg.showModal()}
 function preview(c){const T2=TYPES[c],rows=T2.themes.filter(t=>t.axis==='r'),cols=T2.themes.filter(t=>t.axis==='c');const pa=(a,n)=>Array.from({length:n},(_,i)=>a[Math.floor(i*a.length/n)].label);return `Example rules: ${[...pa(rows,2),...pa(cols,2)].join('; ')}.`}
 $('#swapB').onclick=()=>{
-  const from=cur().topic,options=ORDER.filter(c=>!CS.some(q=>q.topic===c));let pick=options[Math.floor(Math.random()*options.length)],rolls=0;
+  const from=cur().topic,options=ORDER.filter(c=>!CS.some(q=>q.topic===c)&&!PAIRS.flat().includes(c));let pick=options[Math.floor(Math.random()*options.length)],rolls=0;
   const show=()=>{open(`<h3>Swap this topic?</h3><p>Puzzle ${RUN.c+1} is about ${TYPES[from].name.toLowerCase()}. You get one swap a day. Reroll as often as you like before you take one.</p>
    <div class="fld"><div class="k">New topic${rolls?` (rerolled ${rolls} time${rolls>1?'s':''})`:''}</div><div class="v">${TYPES[pick].name}</div><p class="soft" style="margin:4px 0 0">${preview(pick)}</p><button class="btn" id="reroll">Reroll</button></div>
    <div><button class="btn solid" id="doSwap">Swap to ${TYPES[pick].name.toLowerCase()}</button><button class="btn" onclick="dlg.close()">Keep ${TYPES[from].name.toLowerCase()}</button></div>`);
@@ -4474,7 +4495,7 @@ function results(){
    <div><button class="btn solid" id="cp">Copy result</button><button class="btn" id="again">Practise again</button></div>
    <p class="soft">Trying again replays the same three puzzles for practice. It does not change today's official score. <span class="nextin"></span></p>`);
   countUp($('.dlg p.big'),off);tick();$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(share());$('#cp').textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('#sh'));getSelection().removeAllRanges();getSelection().addRange(r);$('#cp').textContent='Selected: copy it'}};
-  $('#again').onclick=()=>{const keep={attempt:RUN.attempt+1,history:RUN.history,swaps:RUN.swaps,first:RUN.first};RUN={...fresh(),...keep};save();dlg.close();CS=dailyCases();applySwaps();showCase()};
+  $('#again').onclick=()=>{const keep={attempt:RUN.attempt+1,history:RUN.history,swaps:RUN.swaps,first:RUN.first,pick:RUN.pick};RUN={...fresh(),...keep};save();dlg.close();CS=dailyCases();applySwaps();showCase()};
 }
 async function credits(){
   open(`<h3>Picture credits</h3><p class="soft">Loading…</p>`);
@@ -4505,10 +4526,10 @@ function help(){
    <h4>Example</h4>
    <div class="ex">Printed rule: <b>Birds</b>. Hidden rule: <span class="bar" style="width:90px;height:13px"></span><br>Accepted: bald eagle, kiwi, peacock. Near miss: penguin.<br>The first three are each the national bird of a country; the penguin is not. The hidden rule is therefore "a country's official national animal or national bird". Swan would score 25 points; quetzal and dodo, 50 each.</div>
    <p><button class="link" onclick="credits()">Picture credits</button></p>
-   <p class="soft">Today's topics: ${TOPICS.map(t=>TYPES[t].name).join(', ')}. Topics change daily and are drawn from a pool of twelve. The first puzzle is easy; the third conceals the other rule and begins with less familiar answers. A day usually takes a few minutes.</p>`);
+   <p class="soft">Each puzzle offers a choice of two topics; today's pairs are ${PAIRS.map(pr=>pr.map(t=>TYPES[t].name).join(' or ')).join('; ')}. You may change a puzzle's topic until you first answer, check or ask for help on it. Everyone has the same pairs, and topics change daily from a pool of twelve. The first puzzle is easy; the third conceals the other rule and begins with less familiar answers. A day usually takes a few minutes.</p>`);
 }
 $('#splashMeta').innerHTML=`No. ${N}, ${dateOf(N).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`;
-$('#topicsS').innerHTML=`<div class="lbl">Today's topics</div><div class="tops">${TOPICS.map((t,j)=>`<div style="--i:${j}">${DRAW[t]}<span>${TYPES[t].name}</span></div>`).join('')}</div>`;
+$('#topicsS').innerHTML=`<div class="lbl">Today's topics: choose one from each pair</div>${PAIRS.map((pr,i)=>`<div class="tops pair"><div class="lv">${LEVEL[i]}</div>${pr.map((t,k)=>`<div style="--i:${i*2+k}">${DRAW[t]}<span>${TYPES[t].name}</span></div>`).join('<span class="or">or</span>')}</div>`).join('')}`;
 $('#playS').textContent=RUN.done?'See results':(RUN.c>0||Object.keys(RUN.found).length)?`Carry on with puzzle ${RUN.c+1}`:'Start';
 $('#playS').onclick=()=>{$('#splash').hidden=true;if(RUN.done){header();$('#play').hidden=true;results()}else if(RUN.ended[RUN.c])endCase();else showCase()};
 $('#howS').onclick=help;$('#helpB').onclick=help;
