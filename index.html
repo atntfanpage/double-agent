@@ -4288,7 +4288,8 @@ const N=dayNum(),NC=3,PICKS=3,MIST=3;
 const TIER=['','Common','Fairly common','Uncommon','Rare','Very rare'],PTS=[0,10,25,50,75,100];
 const an=w=>/^[aeiou]/i.test(w)?'an':'a';
 // Each puzzle offers two topics, the same pair for everyone that day, so nobody is stuck with a topic they dislike.
-const POOL=shuf(ORDER,rng(N*2741+5)),TOPICS=POOL.slice(0,3),ALT=POOL.slice(3,6),PAIRS=TOPICS.map((t,i)=>[t,ALT[i]]);
+// days up to No. 19 were drawn from the original twelve topics; keep them as they were
+const POOL=shuf(N<=19?ORDER.slice(0,12):ORDER,rng(N*2741+5)),TOPICS=POOL.slice(0,3),ALT=POOL.slice(3,6),PAIRS=TOPICS.map((t,i)=>[t,ALT[i]]);
 
 // case i: easier cases hide the property; later ones hide the kind of thing, use rarer known answers and fewer answers
 // k = answers shown at the start, x = near misses shown (fit the printed rule, not the hidden one). Early puzzles give more to work from.
